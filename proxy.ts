@@ -28,15 +28,11 @@ export default async function proxy(request: NextRequest) {
   const sessionData = isAuthenticated ? await sessionRes.json() : null;
 
   if ((isSignInPage || isSignUpPage) && isAuthenticated) {
-    return NextResponse.redirect(
-      new URL("/dashboard", request.url)
-    );
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   if (isDashboard && !isAuthenticated) {
-    return NextResponse.redirect(
-      new URL("/sign-in", request.url)
-    );
+    return NextResponse.redirect(new URL("/sign-in", request.url));
   }
 
   if (isDashboard && isAuthenticated) {
@@ -45,6 +41,9 @@ export default async function proxy(request: NextRequest) {
 
     const requestHeaders = new Headers(request.headers);
     if (tenantId) requestHeaders.set("x-tenant-id", tenantId);
+    if (!sessionData?.userId) {
+      return NextResponse.redirect(new URL("/sign-in", request.url));
+    }
     requestHeaders.set("x-user-id", sessionData.userId);
 
     return NextResponse.next({

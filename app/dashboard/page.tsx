@@ -8,12 +8,12 @@ import KanbanBoard from "@/components/kanban-board";
 import { Suspense } from "react";
 
 const CACHE_TAGS = {
-  JOBS: "jobs",
+  JOBS: (userId: string) => `jobs:${userId}`,
 } as const;
 
 async function getBoard(userId: string) {
   "use cache";
-  cacheTag(CACHE_TAGS.JOBS);
+  cacheTag(CACHE_TAGS.JOBS(userId));
 
   await connectDB();
 

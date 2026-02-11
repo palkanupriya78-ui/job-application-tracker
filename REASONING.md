@@ -46,7 +46,7 @@ The Job List page was using `force-dynamic`, causing unnecessary full-page re-re
 The Stats sidebar was slow because it calculated totals directly from MongoDB and blocked the dashboard render.
 
 ### Solution
-- Wrapped only the Stats component inside a Suspense boundary.
+- Wrapped the entire Dashboard page inside a Suspense boundary to enable streaming.
 - Allowed the main Job board to render immediately.
 - Stats component streams in later.
 

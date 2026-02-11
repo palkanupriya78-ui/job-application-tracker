@@ -244,28 +244,26 @@ export async function updateJobApplication(
     new: true,
   });
 
-  const action = isMovingToDifferentColumn
-  ? "MOVED"
-  : "UPDATED";
+  const action = isMovingToDifferentColumn ? "MOVED" : "UPDATED";
 
-await JobAuditLog.create({
-  jobId: id,
-  userId: session.user.id,
-  action,
-  meta: {
-    fromColumnId: isMovingToDifferentColumn ? currentColumnId : undefined,
-    toColumnId: isMovingToDifferentColumn ? newColumnId : undefined,
-  },
-});
-
-await JobApplication.findByIdAndUpdate(id, {
-  $push: {
-    lastEvents: {
-      $each: [{ action, at: new Date() }],
-      $slice: -3,
+  await JobAuditLog.create({
+    jobId: id,
+    userId: session.user.id,
+    action,
+    meta: {
+      fromColumnId: isMovingToDifferentColumn ? currentColumnId : undefined,
+      toColumnId: isMovingToDifferentColumn ? newColumnId : undefined,
     },
-  },
-});
+  });
+
+  await JobApplication.findByIdAndUpdate(id, {
+    $push: {
+      lastEvents: {
+        $each: [{ action, at: new Date() }],
+        $slice: -3,
+      },
+    },
+  });
 
   revalidatePath("/dashboard");
 
