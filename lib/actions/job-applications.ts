@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getSession } from "../auth/auth";
 import connectDB from "../db";
-import { Board, Column, JobApplication } from "../models";
+import { Board, Column, JobApplication, JobAuditLog } from "../models";
 
 interface JobApplicationData {
   company: string;
@@ -90,6 +90,20 @@ export async function createJobApplication(data: JobApplicationData) {
     $push: { jobApplications: jobApplication._id },
   });
 
+  await JobAuditLog.create({
+    jobId: jobApplication._id,
+    userId: session.user.id,
+    action: "CREATED",
+  });
+
+  await JobApplication.findByIdAndUpdate(jobApplication._id, {
+    $push: {
+      lastEvents: {
+        $each: [{ action: "CREATED", at: new Date() }],
+        $slice: -3,
+      },
+    },
+  });
   revalidatePath("/dashboard");
 
   return { data: JSON.parse(JSON.stringify(jobApplication)) };
@@ -230,6 +244,29 @@ export async function updateJobApplication(
     new: true,
   });
 
+  const action = isMovingToDifferentColumn
+  ? "MOVED"
+  : "UPDATED";
+
+await JobAuditLog.create({
+  jobId: id,
+  userId: session.user.id,
+  action,
+  meta: {
+    fromColumnId: isMovingToDifferentColumn ? currentColumnId : undefined,
+    toColumnId: isMovingToDifferentColumn ? newColumnId : undefined,
+  },
+});
+
+await JobApplication.findByIdAndUpdate(id, {
+  $push: {
+    lastEvents: {
+      $each: [{ action, at: new Date() }],
+      $slice: -3,
+    },
+  },
+});
+
   revalidatePath("/dashboard");
 
   return { data: JSON.parse(JSON.stringify(updated)) };
@@ -251,6 +288,17 @@ export async function deleteJobApplication(id: string) {
   if (jobApplication.userId !== session.user.id) {
     return { error: "Unauthorized" };
   }
+
+  await JobAuditLog.create({
+    jobId: id,
+    userId: session.user.id,
+    action: "DELETED",
+    meta: {
+      company: jobApplication.company,
+      position: jobApplication.position,
+      columnId: jobApplication.columnId,
+    },
+  });
 
   await Column.findByIdAndUpdate(jobApplication.columnId, {
     $pull: { jobApplications: id },

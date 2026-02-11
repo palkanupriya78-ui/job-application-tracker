@@ -15,6 +15,10 @@ export interface IJobApplication extends Document {
   appliedDate?: Date;
   tags?: string[];
   description?: string;
+  lastEvents?: {
+    action: "CREATED" | "UPDATED" | "MOVED" | "DELETED";
+    at: Date;
+  }[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -79,7 +83,22 @@ const JobApplicationSchema = new Schema<IJobApplication>(
     description: {
       type: String,
     },
+    lastEvents: [
+      {
+        action: {
+          type: String,
+          enum: ["CREATED", "UPDATED", "MOVED", "DELETED"],
+          required: true,
+        },
+        at: {
+          type: Date,
+          required: true,
+          default: Date.now,
+        },
+      },
+    ],
   },
+  
   {
     timestamps: true,
   }

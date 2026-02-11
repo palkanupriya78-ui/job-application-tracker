@@ -1,3 +1,5 @@
+
+import { cacheTag } from "next/cache";
 import { getSession } from "@/lib/auth/auth";
 import connectDB from "@/lib/db";
 import { Board } from "@/lib/models";
@@ -5,35 +7,36 @@ import { redirect } from "next/navigation";
 import KanbanBoard from "@/components/kanban-board";
 import { Suspense } from "react";
 
+const CACHE_TAGS = {
+  JOBS: "jobs",
+} as const;
+
 async function getBoard(userId: string) {
   "use cache";
+  cacheTag(CACHE_TAGS.JOBS);
 
   await connectDB();
 
   const boardDoc = await Board.findOne({
-    userId: userId,
+    userId,
     name: "Job Hunt",
   }).populate({
     path: "columns",
-    populate: {
-      path: "jobApplications",
-    },
+    populate: { path: "jobApplications" },
   });
 
   if (!boardDoc) return null;
-
-  const board = JSON.parse(JSON.stringify(boardDoc));
-
-  return board;
+  return JSON.parse(JSON.stringify(boardDoc));
 }
 
 async function DashboardPage() {
   const session = await getSession();
-  const board = await getBoard(session?.user.id ?? "");
 
   if (!session?.user) {
     redirect("/sign-in");
   }
+
+  const board = await getBoard(session.user.id);
 
   return (
     <div className="min-h-screen bg-white">
@@ -42,15 +45,16 @@ async function DashboardPage() {
           <h1 className="text-3xl font-bold text-black">Job Hunt</h1>
           <p className="text-gray-600">Track your job applications</p>
         </div>
+
         <KanbanBoard board={board} userId={session.user.id} />
       </div>
     </div>
   );
 }
 
-export default async function Dashboard() {
+export default function Dashboard() {
   return (
-    <Suspense fallback={<p>Loading...</p>}>
+    <Suspense fallback={<p>Loading dashboard...</p>}>
       <DashboardPage />
     </Suspense>
   );
